@@ -63,7 +63,7 @@ def body(text, folder):
     return "\n".join(out)
 
 
-def page(title, desc, path, kind, content):
+def page(title, desc, path, kind, content, image="/assets/og.png"):
     url = SITE["url"] + path
     return f"""<!DOCTYPE html>
 <html lang="ko">
@@ -72,6 +72,7 @@ def page(title, desc, path, kind, content):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
+<meta name="theme-color" content="#dfe5e2">
 <link rel="canonical" href="{url}">
 <meta property="og:type" content="{kind}">
 <meta property="og:site_name" content="{esc(SITE['name'])}">
@@ -79,14 +80,14 @@ def page(title, desc, path, kind, content):
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{SITE['url']}/assets/og.png">
+<meta property="og:image" content="{SITE['url']}{image}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -101,6 +102,15 @@ def when(date):
     return f'<time datetime="{date}">{y}년 {m}월 {d}일</time>'
 
 
+def cover(meta, path, slug, lazy=False):
+    """세로 2:3 게임 표지. 첫 화면과 글 페이지가 같은 이름을 써서 화면 전환 때 이어진다."""
+    if "표지" not in meta:
+        return ""
+    load = ' loading="lazy"' if lazy else ""
+    return (f'<img class="cover" src="{path}{esc(meta["표지"])}" alt="" width="596" height="894"'
+            f' style="view-transition-name:cover-{slug}"{load}>')
+
+
 def main():
     posts = []
     for src in (ROOT / "posts").glob("*/post.txt"):
@@ -110,32 +120,41 @@ def main():
     posts.sort(key=lambda p: (p[0], p[1].name), reverse=True)
 
     name, items = esc(SITE["name"]), []
-    for date, folder, meta, text in posts:
-        path = f"/posts/{folder.name}/"
+    for n, (date, folder, meta, text) in enumerate(posts):
+        slug = folder.name
+        path = f"/posts/{slug}/"
         title, desc = meta["제목"], meta["설명"]
-        (folder / "index.html").write_text(page(title, desc, path, "article", f"""<main class="layout">
-<header class="rail"><a class="name" href="/">{name}</a></header>
-<article>
-<h1>{esc(title, quote=False)}</h1>
+        image = path + "og.png" if (folder / "og.png").exists() else "/assets/og.png"
+        credit = f'<p class="credit">{esc(meta["출처"], quote=False)}</p>\n' if "출처" in meta else ""
+        (folder / "index.html").write_text(page(title, desc, path, "article", f"""<article>
+<header class="top">
+<div class="wrap">
+<a class="name" href="/">{name}</a>
+<div class="title">
 <p class="date">{when(date)}</p>
+<h1>{esc(title, quote=False)}</h1>
+</div>
+</div>
+</header>
+<div class="wrap read">
+{cover(meta, "", slug)}
 <div class="body">
 {body(text, folder)}
+{credit}<p class="back"><a href="/">글 목록</a></p>
 </div>
-<p class="back"><a href="/">글 목록</a></p>
-</article>
-</main>"""), encoding="utf-8", newline="\n")
+</div>
+</article>""", image), encoding="utf-8", newline="\n")
         items.append(f"""<li><a href="{path}">
-<h2>{esc(title, quote=False)}</h2>
-<p>{esc(desc, quote=False)}</p>
+<div class="title">
 {when(date)}
+<h2>{esc(title, quote=False)}</h2>
+</div>
+{cover(meta, path, slug, lazy=n > 0)}
 </a></li>""")
 
     (ROOT / "index.html").write_text(page(SITE["name"], SITE["intro"], "/", "website", f"""<main class="home">
-<header>
-<h1>{name}</h1>
-<p>{esc(SITE['intro'], quote=False)}</p>
-</header>
-<ul class="posts">
+<h1 class="name">{name}</h1>
+<ul class="shelf">
 {chr(10).join(items)}
 </ul>
 </main>"""), encoding="utf-8", newline="\n")
